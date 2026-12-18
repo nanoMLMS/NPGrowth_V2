@@ -56,9 +56,9 @@ src/fix_deposit.h
 
 were modified for the NPGrowth deposition workflow.
 
-Using the same LAMMPS commit is strongly recommended to ensure reproducibility and compatibility with the modified `fix deposit` implementation.
+Using exactly this LAMMPS commit is **required**: the modified `fix_deposit.cpp` and `fix_deposit.h` are full copies of the LAMMPS files at this commit with the NPGrowth changes applied, so they only compile against the matching LAMMPS internals.
 
-Other LAMMPS versions may also work, but they have not necessarily been tested. Changes in the internal LAMMPS API may require adapting the modified source files.
+For example, LAMMPS releases older than this one (such as the 2025 feature releases `patch_4Feb2025` and `patch_2Apr2025`) use a different `Domain::minimum_image()` signature, and newer ones change other internal APIs. Other versions require adapting the modified source files.
 
 ---
 
@@ -95,7 +95,7 @@ git clone https://github.com/lammps/lammps.git lammps_npgrowth
 cd lammps_npgrowth
 ```
 
-Check out the exact commit used by NPGrowth V2:
+A fresh clone is on the LAMMPS development branch, which is **not** compatible with the NPGrowth files. Check out the exact commit used by NPGrowth V2 (this is the `stable_22Jul2025_update4` tag):
 
 ```bash
 git checkout 611ca3b7f8525ba802373b04f9e3d632d515f7e3
@@ -484,6 +484,24 @@ BUILD_MPI=yes
 Make sure that the MPI installation is available in the current environment before running CMake.
 
 On HPC systems, MPI may need to be loaded through the module system before configuring LAMMPS.
+
+---
+
+### `no matching function for call to 'LAMMPS_NS::Domain::minimum_image(...)'`
+
+Compilation stops in `fix_deposit.cpp` with this error when LAMMPS is not at the commit listed in [LAMMPS version used](#lammps-version-used). Check the current commit with:
+
+```bash
+git rev-parse HEAD
+```
+
+If it is not `611ca3b7f8525ba802373b04f9e3d632d515f7e3`, restore the stock files, check out the correct commit, copy the NPGrowth files again (see [step 3](#3-replace-fix_deposit)), and rebuild from an empty build directory:
+
+```bash
+rm -rf build
+mkdir build
+cd build
+```
 
 ---
 
