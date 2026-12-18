@@ -144,10 +144,10 @@ Copy the modified files from NPGrowth V2 into the LAMMPS `src` directory.
 From inside the `lammps_npgrowth` directory run:
 
 ```bash
-cp ../NPGrowth_V2/lammps_source_modified/lammps_deposition_modified/fix_deposit.cpp \
+cp ../lammps_source_modified/lammps_deposition_modified/fix_deposit.cpp \
    src/fix_deposit.cpp
 
-cp ../NPGrowth_V2/lammps_source_modified/lammps_deposition_modified/fix_deposit.h \
+cp ../lammps_source_modified/lammps_deposition_modified/fix_deposit.h \
    src/fix_deposit.h
 ```
 
