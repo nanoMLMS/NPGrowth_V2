@@ -1,7 +1,7 @@
-molecule molecule_0 /var/folders/rn/d8rdqv991jv59x3n1xfww9dc0000gn/T/tmpp8kwnsey
-molecule molecule_1 /var/folders/rn/d8rdqv991jv59x3n1xfww9dc0000gn/T/tmpr3cgpary
-molecule molecule_2 /var/folders/rn/d8rdqv991jv59x3n1xfww9dc0000gn/T/tmpso7zov8r
-molecule molecule_3 /var/folders/rn/d8rdqv991jv59x3n1xfww9dc0000gn/T/tmpkvl9z1y8
+molecule molecule_0 ../../../deposition_generator/generated_inputs/4source_tetra_zerovel_molecules/molecule_0.mol
+molecule molecule_1 ../../../deposition_generator/generated_inputs/4source_tetra_zerovel_molecules/molecule_1.mol
+molecule molecule_2 ../../../deposition_generator/generated_inputs/4source_tetra_zerovel_molecules/molecule_2.mol
+molecule molecule_3 ../../../deposition_generator/generated_inputs/4source_tetra_zerovel_molecules/molecule_3.mol
 
 region source_box_0 block 30.990000 31.010000 30.990000 31.010000 30.990000 31.010000
 region target_0_0 block 24.950000 25.050000 24.950000 25.050000 24.950000 25.050000

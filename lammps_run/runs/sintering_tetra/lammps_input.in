@@ -29,7 +29,7 @@ mass 2 63.546
 ### Settings ###################################
 
 pair_style eam                          # embedded atom method potential
-pair_coeff * * /Users/gilberto/Desktop/scienza/code/NPGrowth_V2/lammps_run/potentials/Cu_u3.eam
+pair_coeff * * ../../potentials/Cu_u3.eam
                                         # Cu EAM potential applied to all types (1 and 2)
 
 
@@ -54,7 +54,7 @@ fix lgv_initial all langevin 300.0 300.0 0.1 42
                                         # Langevin thermostat on ALL atoms (no substrate here):
                                         # temperature = 300 K, damping = 0.1 ps, seed = 42
 
-include /Users/gilberto/Desktop/scienza/code/NPGrowth_V2/deposition_generator/generated_inputs/4source_tetra_zerovel.in
+include ../../../deposition_generator/generated_inputs/4source_tetra_zerovel.in
                                         # geometry-generated deposition: places the 4 clusters at rest
                                         # at the first timestep (n_depo 1, every 1, vx 0 0)
 

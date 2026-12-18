@@ -1,7 +1,6 @@
 import json
 import os
 import math
-import tempfile
 import numpy as np
 from scipy.spatial.distance import cdist, pdist
 from ase.io import read as ase_read
@@ -75,20 +74,19 @@ def parse_xyz(path):
     return natoms, atoms
 
 
-def write_molecule(molecule_file):
+def write_molecule(molecule_file, lammps_molecule_path):
     """
-    Convert an XYZ molecule file to the temporary LAMMPS molecule format.
+    Convert an XYZ molecule file to a LAMMPS molecule file written at
+    lammps_molecule_path (kept next to the generated include file, so the
+    whole generated input can be moved or copied together).
     """
-
-    lammps_file = tempfile.NamedTemporaryFile(
-        "w",
-        delete=False
-    )
 
     natoms, atoms = parse_xyz(molecule_file)
 
-    with open(lammps_file.name, "w") as f:
-        f.write(f"# Nanoparticle {molecule_file}\n")
+    os.makedirs(os.path.dirname(lammps_molecule_path) or ".", exist_ok=True)
+
+    with open(lammps_molecule_path, "w") as f:
+        f.write(f"# Nanoparticle {os.path.basename(molecule_file)}\n")
         f.write(f"{natoms} atoms\n\n")
 
         f.write("Coords\n\n")
@@ -103,7 +101,23 @@ def write_molecule(molecule_file):
 
         f.write("\n")
 
-    return lammps_file.name
+    return lammps_molecule_path
+
+
+def lammps_path(path, run_dir):
+    """
+    Path to write inside the generated LAMMPS input.
+
+    LAMMPS resolves relative file names against the directory it is
+    launched from, so paths are written relative to run_dir.
+    """
+    rel = os.path.relpath(os.path.abspath(path), os.path.abspath(run_dir))
+    if any(c.isspace() for c in rel):
+        raise ValueError(
+            f"Path '{rel}' contains whitespace, which LAMMPS cannot read "
+            "in a 'molecule' command. Use a directory without spaces."
+        )
+    return rel
 
 
 # ==============================================================
@@ -679,7 +693,20 @@ def validate_input(data):
             )
 
 
-def generate_script(config_path, output_path):
+def generate_script(config_path, output_path, run_dir=None):
+
+    # LAMMPS resolves relative paths from the directory it is run in.
+    # Default: the directory of the generated include file.
+    if run_dir is None:
+        run_dir = os.path.dirname(os.path.abspath(output_path))
+
+    # Molecule files go in a folder next to the include file:
+    #   <output_dir>/<output_stem>_molecules/molecule_<i>.mol
+    output_stem = os.path.splitext(os.path.basename(output_path))[0]
+    molecule_dir = os.path.join(
+        os.path.dirname(os.path.abspath(output_path)),
+        f"{output_stem}_molecules"
+    )
 
     # ==========================================================
     # LOAD + VALIDATE
@@ -737,12 +764,13 @@ def generate_script(config_path, output_path):
             if molecule_file:
 
                 lammps_molecule_file = write_molecule(
-                    molecule_file
+                    molecule_file,
+                    os.path.join(molecule_dir, f"{molecule_name}.mol")
                 )
 
                 output_file.write(
                     f"molecule {molecule_name} "
-                    f"{lammps_molecule_file}\n"
+                    f"{lammps_path(lammps_molecule_file, run_dir)}\n"
                 )
 
                 mol_clauses[i] = f"mol {molecule_name}"
@@ -832,6 +860,8 @@ def generate_script(config_path, output_path):
             # Blank line between sources
             output_file.write("\n")
 
+    return len(mol_clauses)
+
 
 if __name__ == "__main__":
 
@@ -851,12 +881,27 @@ if __name__ == "__main__":
         help="Path to output LAMMPS file"
     )
 
+    parser.add_argument(
+        "--run-dir",
+        default=None,
+        help=(
+            "Directory LAMMPS will be launched from. File paths written "
+            "in the output (molecule files) are relative to it. "
+            "Default: the directory of --output."
+        )
+    )
+
     args = parser.parse_args()
 
+    run_dir = args.run_dir
+    if run_dir is None:
+        run_dir = os.path.dirname(os.path.abspath(args.output))
+
     try:
-        generate_script(
+        n_molecule_files = generate_script(
             args.config,
-            args.output
+            args.output,
+            run_dir
         )
     except ValueError as e:
         print(f"Configuration error: {e}")
@@ -866,3 +911,9 @@ if __name__ == "__main__":
         f"LAMMPS deposition input written to: "
         f"{args.output}"
     )
+    if n_molecule_files:
+        print(
+            f"Molecule file paths inside it are relative to: "
+            f"{os.path.abspath(run_dir)}\n"
+            "(launch LAMMPS from that directory, or pass --run-dir)"
+        )

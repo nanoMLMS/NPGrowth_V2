@@ -18,7 +18,7 @@ The modified deposition command allows particles to be generated inside a **sour
 ```text
 NPGrowth_V2/
 ├── README.md
-├── INSTALL.md
+├── INSTALLATION.md
 │
 ├── deposition_generator/
 │   ├── generate_depo_input.py
@@ -27,7 +27,8 @@ NPGrowth_V2/
 │   │   └── 4source_tetra_sintering.json
 │   └── generated_inputs/
 │       ├── 1source_1targets.in
-│       └── 4source_tetra_zerovel.in
+│       ├── 4source_tetra_zerovel.in
+│       └── 4source_tetra_zerovel_molecules/
 │
 ├── lammps_run/
 │   ├── runs/
@@ -40,14 +41,16 @@ NPGrowth_V2/
 │   ├── seeds/
 │   └── potentials/
 │
-└── lammps_source_modified/
-    └── lammps_deposition_modified/
-        ├── fix_deposit.cpp
-        ├── fix_deposit.h
-        └── cmake_command
+├── lammps_source_modified/
+│   └── lammps_deposition_modified/
+│       ├── fix_deposit.cpp
+│       ├── fix_deposit.h
+│       └── cmake_command
+│
+└── lammps_npgrowth/          # LAMMPS clone, built here (git-ignored)
 ```
 
-Installation and compilation of the modified LAMMPS version are described in [`INSTALL.md`](INSTALL.md).
+Installation and compilation of the modified LAMMPS version are described in [`INSTALLATION.md`](INSTALLATION.md).
 
 ---
 
@@ -414,14 +417,17 @@ A geometry/sintering configuration is generated exactly the same way, by pointin
 ```bash
 python deposition_generator/generate_depo_input.py \
     --config deposition_generator/configs/4source_tetra_sintering.json \
-    --output deposition_generator/generated_inputs/4source_tetra_zerovel.in
+    --output deposition_generator/generated_inputs/4source_tetra_zerovel.in \
+    --run-dir lammps_run/runs/sintering_tetra
 ```
+
+Each seed is converted to a LAMMPS molecule file written next to the output, in `generated_inputs/4source_tetra_zerovel_molecules/`. LAMMPS resolves relative paths from the directory it is launched in, so the `molecule` commands use paths relative to `--run-dir` (default: the directory of `--output`). Keep the `.in` file and its `_molecules/` folder together, and run the generator on (or copy both to) the machine where the simulation runs.
 
 The generated deposition file has the general form (note that all `molecule` templates are grouped at the top):
 
 ```text
-molecule molecule_0 <tmpfile>
-molecule molecule_1 <tmpfile>
+molecule molecule_0 ../../../deposition_generator/generated_inputs/4source_tetra_zerovel_molecules/molecule_0.mol
+molecule molecule_1 ../../../deposition_generator/generated_inputs/4source_tetra_zerovel_molecules/molecule_1.mol
 ...
 
 region source_box_0 block ...
@@ -469,10 +475,10 @@ The main `lammps_input.in` defines the complete simulation, including:
 The generated deposition file is included from the main LAMMPS input with:
 
 ```text
-include /path/to/deposition_generator/generated_inputs/1source_1targets.in
+include ../../../deposition_generator/generated_inputs/1source_1targets.in
 ```
 
-Before running a simulation, update paths in `lammps_input.in` to match your local repository location.
+All paths in `lammps_input.in` are relative to the run directory (`lammps_run/runs/<name>/`), so LAMMPS must be launched from there; `run.sh` does this automatically.
 
 In particular, check the paths used for:
 
@@ -539,7 +545,7 @@ Users should modify the potential, atom types, masses and related LAMMPS setting
 
 # 7. Run the simulation
 
-After compiling the modified version of LAMMPS as described in `INSTALL.md`, enter a run directory:
+After compiling the modified version of LAMMPS as described in `INSTALLATION.md`, enter a run directory:
 
 ```bash
 cd lammps_run/runs/1source_1target
@@ -551,13 +557,11 @@ and execute:
 bash run.sh
 ```
 
-The current example uses MPI with four processes:
+By default `run.sh` uses the executable `lammps_npgrowth/build/lmp` (the LAMMPS clone inside the NPGrowth folder, see `INSTALLATION.md`) and four MPI processes. Override either without editing the script:
 
 ```bash
-mpirun -np 4 /path/to/lammps/build/lmp -in lammps_input.in
+LMP=/path/to/lmp NP=8 bash run.sh
 ```
-
-Change the executable path and number of MPI processes according to your installation and computational environment.
 
 ---
 

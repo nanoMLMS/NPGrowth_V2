@@ -18,4 +18,10 @@ log.lammps
 # Ignore the full local LAMMPS source tree
 lammps_source_modified/lammps/
 
+# LAMMPS clone used by NPGrowth (see INSTALLATION.md)
+lammps_npgrowth/
+
 lammps/
+
+# LAMMPS clone used by NPGrowth (see INSTALLATION.md)
+lammps_npgrowth/

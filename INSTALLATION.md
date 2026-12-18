@@ -86,11 +86,13 @@ These files replace the corresponding files in the standard LAMMPS source tree.
 
 ## 2. Clone LAMMPS
 
-From the directory where you want to install LAMMPS:
+By default, NPGrowth V2 expects LAMMPS to be cloned **inside** the NPGrowth V2 folder, in a directory called `lammps_npgrowth`. The example run scripts look for the executable at `lammps_npgrowth/build/lmp`, and `lammps_npgrowth/` is listed in `.gitignore`, so it is never committed to the NPGrowth repository.
+
+From the NPGrowth V2 folder:
 
 ```bash
-git clone https://github.com/lammps/lammps.git
-cd lammps
+git clone https://github.com/lammps/lammps.git lammps_npgrowth
+cd lammps_npgrowth
 ```
 
 Check out the exact commit used by NPGrowth V2:
@@ -114,19 +116,23 @@ The output should be:
 At this point, the LAMMPS source tree should contain:
 
 ```text
-lammps/
-├── cmake/
-├── src/
-├── examples/
-├── potentials/
-└── ...
+NPGrowth_V2/
+├── deposition_generator/
+├── lammps_run/
+├── lammps_source_modified/
+└── lammps_npgrowth/          # LAMMPS clone (ignored by git)
+    ├── cmake/
+    ├── src/
+    ├── examples/
+    ├── potentials/
+    └── ...
 ```
 
 The standard deposition implementation is located in:
 
 ```text
-lammps/src/fix_deposit.cpp
-lammps/src/fix_deposit.h
+lammps_npgrowth/src/fix_deposit.cpp
+lammps_npgrowth/src/fix_deposit.h
 ```
 
 ---
@@ -135,15 +141,7 @@ lammps/src/fix_deposit.h
 
 Copy the modified files from NPGrowth V2 into the LAMMPS `src` directory.
 
-Assuming the two repositories are located side by side:
-
-```text
-parent_directory/
-├── NPGrowth_V2/
-└── lammps/
-```
-
-from inside the `lammps` directory run:
+From inside the `lammps_npgrowth` directory run:
 
 ```bash
 cp ../NPGrowth_V2/lammps_source_modified/lammps_deposition_modified/fix_deposit.cpp \
@@ -224,7 +222,7 @@ If CMake completes without errors, LAMMPS is ready to be compiled.
 From inside:
 
 ```text
-lammps/build/
+lammps_npgrowth/build/
 ```
 
 compile with:
@@ -246,8 +244,10 @@ uses eight parallel compilation jobs.
 After a successful build, the executable should be available at:
 
 ```text
-lammps/build/lmp
+lammps_npgrowth/build/lmp
 ```
+
+This is the default location used by the example `run.sh` scripts.
 
 ---
 
@@ -285,10 +285,10 @@ At this point, the modified LAMMPS executable is ready to be used with NPGrowth 
 
 ## 8. Generate a deposition input
 
-Return to the NPGrowth V2 repository:
+Return to the NPGrowth V2 folder (from `lammps_npgrowth/build`):
 
 ```bash
-cd /path/to/NPGrowth_V2
+cd ../..
 ```
 
 Generate a deposition input from a JSON configuration:
@@ -313,6 +313,17 @@ The generated file contains:
 * target unions when multiple targets are used;
 * the modified `fix deposit` commands.
 
+For sintering configurations (seeds inserted as molecules), the generator also writes one LAMMPS molecule file per seed in a folder next to the output, e.g. `generated_inputs/4source_tetra_zerovel_molecules/`. The generated input refers to these files with paths **relative to the directory LAMMPS is launched from**. Pass that directory with `--run-dir` (default: the directory of `--output`):
+
+```bash
+python3 deposition_generator/generate_depo_input.py \
+    --config deposition_generator/configs/4source_tetra_sintering.json \
+    --output deposition_generator/generated_inputs/4source_tetra_zerovel.in \
+    --run-dir lammps_run/runs/sintering_tetra
+```
+
+Keep the generated `.in` file and its `_molecules/` folder together.
+
 ---
 
 ## 9. Prepare a simulation
@@ -333,7 +344,7 @@ lammps_run/runs/1source_1target/
 
 The main `lammps_input.in` defines the complete LAMMPS simulation and includes the deposition input generated in the previous step.
 
-Before running the simulation, verify the paths used by:
+The paths used by:
 
 ```text
 read_dump
@@ -341,11 +352,13 @@ pair_coeff
 include
 ```
 
-These paths must point to:
+are relative to the simulation directory (e.g. `lammps_run/runs/1source_1target/`), so LAMMPS must be launched from that directory. They point to:
 
-* the nanoparticle seed;
-* the interatomic potential;
-* the generated deposition input.
+* the nanoparticle seed (`../../seeds/`);
+* the interatomic potential (`../../potentials/`);
+* the generated deposition input (`../../../deposition_generator/generated_inputs/`).
+
+If you create a new run directory at the same depth (`lammps_run/runs/<name>/`), the same relative paths work unchanged.
 
 Nanoparticle structures are stored in:
 
@@ -363,21 +376,15 @@ lammps_run/potentials/
 
 ## 10. Configure the run script
 
-The example run script launches LAMMPS through MPI.
+The example run script launches LAMMPS through MPI from the simulation directory. By default it uses the executable at `lammps_npgrowth/build/lmp` and four MPI processes.
 
-The general syntax is:
-
-```bash
-mpirun -np <N_PROCESSES> /path/to/lammps/build/lmp -in lammps_input.in
-```
-
-For example, using four MPI processes:
+Both can be overridden with environment variables, without editing the script:
 
 ```bash
-mpirun -np 4 /path/to/lammps/build/lmp -in lammps_input.in
+LMP=/path/to/lmp NP=8 bash run.sh
 ```
 
-Update the path to `lmp` according to the location of your local LAMMPS installation.
+`LMP` is the path to the LAMMPS executable and `NP` the number of MPI processes.
 
 ---
 
@@ -395,10 +402,10 @@ Run:
 bash run.sh
 ```
 
-Alternatively, execute LAMMPS directly:
+Alternatively, execute LAMMPS directly from the simulation directory:
 
 ```bash
-mpirun -np 4 /path/to/lammps/build/lmp -in lammps_input.in
+mpirun -np 4 ../../../lammps_npgrowth/build/lmp -in lammps_input.in
 ```
 
 LAMMPS reads the main `lammps_input.in`, which in turn includes the deposition instructions generated by `generate_depo_input.py`.
@@ -413,7 +420,7 @@ The complete installation and execution workflow is:
 Clone NPGrowth V2
         │
         ▼
-Clone LAMMPS
+Clone LAMMPS into NPGrowth_V2/lammps_npgrowth
         │
         ▼
 Checkout commit
@@ -485,7 +492,7 @@ On HPC systems, MPI may need to be loaded through the module system before confi
 If `fix_deposit.cpp` and `fix_deposit.h` were replaced after LAMMPS had already been compiled, rebuild the executable:
 
 ```bash
-cd lammps/build
+cd lammps_npgrowth/build
 cmake --build . -j 4
 ```
 
@@ -503,7 +510,7 @@ fix_deposit.h
 were copied into:
 
 ```text
-lammps/src/
+lammps_npgrowth/src/
 ```
 
 before compilation.
@@ -520,13 +527,10 @@ The two files should appear as modified.
 
 ### LAMMPS cannot open the seed, potential, or generated input
 
-Check the paths in `lammps_input.in`, especially those used by:
+The paths in `lammps_input.in` (used by `read_dump`, `pair_coeff` and `include`) and the molecule paths in sintering-generated inputs are relative. Check that:
 
-```text
-read_dump
-pair_coeff
-include
-```
+* LAMMPS is launched from the simulation directory (`run.sh` does this automatically);
+* sintering inputs were generated with `--run-dir` pointing to that simulation directory.
 
 ---
 
